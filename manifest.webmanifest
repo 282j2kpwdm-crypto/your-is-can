@@ -1,17 +1,18 @@
 {
-  "id": "./",
-  "name": "your is can",
-  "short_name": "your is can",
-  "description": "لعبة your is can",
+  "id": "./index.html",
+  "name": "مدينتي | your is can",
+  "short_name": "مدينتي",
+  "description": "تطبيق إنتاجية عربي يحوّل وقت التركيز والمهام والعادات إلى مدينة تبنيها بنفسك.",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "./",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0e7c86",
+  "orientation": "portrait",
+  "background_color": "#eaf1f4",
   "theme_color": "#0e7c86",
   "icons": [
-    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    {"src":"./icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"./icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"}
   ]
 }
