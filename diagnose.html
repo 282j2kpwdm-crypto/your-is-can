@@ -1,0 +1,60 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>فحص اتصال المجتمع</title>
+<style>body{font:15px/1.7 system-ui,sans-serif;margin:0;padding:16px;background:#0e1326;color:#eef}button{font:700 15px inherit;width:100%;min-height:48px;border:0;border-radius:12px;background:#4169E1;color:#fff;margin:6px 0}
+#out div{background:#1a2140;border-radius:10px;padding:8px 12px;margin:6px 0;border-inline-start:5px solid #888;overflow-wrap:anywhere}#out .ok{border-color:#20C9B0}#out .bad{border-color:#e5484d}small{display:block;opacity:.75;direction:ltr;text-align:left}p{opacity:.85}</style></head><body>
+<h2>فحص اتصال المجتمع</h2>
+<p>الفحص الأول قراءة فقط. لا ينشئ حسابًا ولا يغيّر شيئًا، ولا يعرض رموز الجلسة.</p>
+<button id=b1>1) فحص القراءة</button>
+<p>الفحص الثاني <b>يكتب في قاعدة بياناتك</b>: ينشئ حسابَي اختبار مجهولين، ويرسل طلب صداقة بينهما ويقبله ثم يزيل الصداقة. يبقى الحسابان بعده، ويظهر لك أمر حذفهما.</p>
+<button id=b2>2) فحص الكتابة وطلب الصداقة</button>
+<button id=cp>نسخ التقرير</button><div id=out></div>
+<script>
+const URL_="https://tmlbpycjvgwzhkpgwrgq.supabase.co",KEY="sb_publishable_IT08bIUc9iSmwAiDjpZ5xw_YsufIxlw";
+const TABLES=['fg_players','fg_requests','fg_friendships','fg_groups','fg_members','fg_bans','fg_study_starts','fg_events','fg_challenges','fg_rewards','fg_badges','fg_wins','fg_seasons','fg_notes','fg_attempts'];
+const out=document.getElementById('out'),report=[];
+function log(ok,title,detail){const d=document.createElement('div');d.className=ok?'ok':'bad';d.textContent=(ok?'✅ ':'❌ ')+title;if(detail){const s=document.createElement('small');s.textContent=detail;d.appendChild(s)}out.appendChild(d);report.push((ok?'OK   ':'FAIL ')+title+(detail?' | '+detail:''))}
+async function req(path,{method='GET',token,body}={}){
+  const h={apikey:KEY,Authorization:'Bearer '+(token||KEY),'Content-Type':'application/json'};
+  try{const r=await fetch(URL_+path,{method,headers:h,body:body?JSON.stringify(body):undefined});const t=await r.text();let j=null;try{j=JSON.parse(t)}catch(e){}
+    return{s:r.status,j,info:'HTTP '+r.status+' '+(r.ok?'':t.slice(0,300))}}
+  catch(e){return{s:0,j:null,info:'NETWORK: '+e.name+': '+e.message}}
+}
+async function read(){
+  log(true,'بيئة التشغيل',location.protocol+'//'+location.host+' | online='+navigator.onLine+' | '+navigator.userAgent.slice(0,120));
+  const a=await req('/auth/v1/settings');
+  log(a.s===200,'الوصول إلى المشروع والمفتاح العام',a.info);
+  if(a.s!==200){log(false,a.s===0?'لم يصل الطلب إلى الخادم أصلًا: حجب من مكان فتح الصفحة، أو المشروع متوقف، أو لا إنترنت':'الخادم رد ورفض: راجع المفتاح أو حالة المشروع');return}
+  const an=a.j&&a.j.external&&a.j.external.anonymous_users;
+  log(an===true,'تسجيل الدخول المجهول مفعّل','anonymous_users='+an+' disable_signup='+(a.j&&a.j.disable_signup));
+  for(const t of TABLES){const r=await req('/rest/v1/'+t+'?select=*&limit=1');const code=r.j&&r.j.code;
+    log(code==='42501',code==='42501'?'الجدول '+t+' موجود ومغلق أمام الزوار':code==='PGRST205'||r.s===404?'الجدول '+t+' غير موجود':'الجدول '+t+': رد غير متوقع',r.info)}
+  for(const [f,b] of [['fg_home',{}],['fg_sync',{p:{}}]]){const r=await req('/rest/v1/rpc/'+f,{method:'POST',body:b}),code=r.j&&r.j.code;
+    log(code==='42501',code==='42501'?'الدالة '+f+' موجودة ومغلقة أمام الزوار':code==='PGRST202'?'الدالة '+f+' غير موجودة':'الدالة '+f+': رد غير متوقع',r.info)}
+  let s=null;try{s=JSON.parse(localStorage.getItem('your-is-can.social.session.v1'))}catch(e){}
+  if(s&&s.access_token){const r=await req('/auth/v1/user',{token:s.access_token});log(r.s===200,'جلسة اللعبة المحفوظة على هذا الجهاز',r.info)}
+  else log(true,'لا توجد جلسة لعبة محفوظة على هذا العنوان');
+}
+async function write(){
+  if(!confirm('سيُنشأ حسابا اختبار في قاعدة بياناتك. متابعة؟'))return;
+  const users=[];
+  for(const n of ['فحص ١','فحص ٢']){const r=await req('/auth/v1/signup',{method:'POST',body:{}});
+    log(!!(r.j&&r.j.access_token),'إنشاء حساب مجهول ('+n+')',r.info);if(!(r.j&&r.j.access_token))return;users.push({n,t:r.j.access_token,id:r.j.user.id})}
+  const [A,B]=users,call=(u,f,a)=>req('/rest/v1/rpc/'+f,{method:'POST',token:u.t,body:a||{}}),good=r=>r.s>=200&&r.s<300&&!(r.j&&r.j.error);
+  const step=async(title,p,test)=>{const r=await p,ok=good(r)&&(!test||test(r.j));log(ok,title,ok?'HTTP '+r.s:r.info+' '+JSON.stringify(r.j).slice(0,300));if(!ok)throw 0;return r.j};
+  try{
+    for(const u of users)await step('كتابة: fg_sync ('+u.n+')',call(u,'fg_sync',{p:{name:u.n}}));
+    const hb=await step('قراءة: fg_home',call(B,'fg_home'));
+    await step('RLS: اللاعب يقرأ صفه فقط',req('/rest/v1/fg_players?select=user_id',{token:A.t}),j=>j.length===1&&j[0].user_id===A.id);
+    const w=await req('/rest/v1/fg_events',{method:'POST',token:A.t,body:{user_id:A.id,kind:'task',ref:'x',at:new Date().toISOString(),day:'2026-01-01',points:999}});
+    log(w.j&&w.j.code==='42501','RLS: الكتابة المباشرة للنقاط مرفوضة',w.info);
+    await step('إرسال طلب صداقة',call(A,'fg_friend_request',{p_code:hb.me.code}));
+    const h2=await step('وصول الطلب للطرف الآخر',call(B,'fg_home'),j=>j.incoming.length===1);
+    await step('قبول الطلب',call(B,'fg_friend_respond',{p_id:h2.incoming[0].id,p_accept:true}));
+    await step('الصداقة تظهر عند المرسل',call(A,'fg_home'),j=>j.friends.length===1);
+    await step('إزالة صداقة الاختبار',call(A,'fg_friend_remove',{p_user:B.id}));
+  }catch(e){if(e)log(false,'توقف الفحص',String(e))}
+  log(true,'لحذف حسابَي الاختبار من SQL Editor (اختياري):',"delete from auth.users where id in ('"+A.id+"','"+B.id+"');");
+}
+const run=(btn,f)=>document.getElementById(btn).onclick=async e=>{e.target.disabled=true;try{await f()}finally{e.target.disabled=false}};
+run('b1',read);run('b2',write);
+document.getElementById('cp').onclick=async()=>{const t=report.join('\n');try{await navigator.clipboard.writeText(t);alert('نُسخ التقرير')}catch(e){prompt('انسخ التقرير',t)}};
+</script></body></html>
